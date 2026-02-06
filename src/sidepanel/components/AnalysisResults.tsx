@@ -1,0 +1,136 @@
+import React from 'react';
+import { JobAnalysis } from '../../types';
+import { exportAnalysis } from '../../utils/export';
+
+interface AnalysisResultsProps {
+  analysis: JobAnalysis;
+}
+
+const AnalysisResults: React.FC<AnalysisResultsProps> = ({ analysis }) => {
+  const [copySuccess, setCopySuccess] = React.useState(false);
+
+  const getScoreColor = (score: number): string => {
+    if (score >= 70) return 'score-high';
+    if (score >= 40) return 'score-medium';
+    return 'score-low';
+  };
+
+  const getRecommendationColor = (rec: string): string => {
+    if (rec === 'apply') return '#16a34a';
+    if (rec === 'upskill') return '#d97706';
+    return '#dc2626';
+  };
+
+  const handleCopy = async () => {
+    try {
+      await exportAnalysis(analysis, 'clipboard');
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
+  };
+
+  return (
+    <div className="card">
+      <h2 style={{ marginBottom: '20px', fontSize: '20px' }}>Job Fit Analysis</h2>
+
+      {/* Fit Score */}
+      <div className={`score-circle ${getScoreColor(analysis.fitScore)}`}>
+        {analysis.fitScore}%
+      </div>
+
+      {/* Recommendation */}
+      <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+        <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+          RECOMMENDATION
+        </div>
+        <div style={{
+          fontSize: '18px',
+          fontWeight: 'bold',
+          color: getRecommendationColor(analysis.recommendation),
+          textTransform: 'uppercase'
+        }}>
+          {analysis.recommendation.replace('-', ' ')}
+        </div>
+      </div>
+
+      {/* Strengths */}
+      <div style={{ marginBottom: '20px' }}>
+        <h3 style={{ fontSize: '16px', marginBottom: '8px', color: '#16a34a' }}>
+          ✓ Strengths Alignment
+        </h3>
+        <ul style={{ paddingLeft: '20px', margin: 0 }}>
+          {analysis.strengths.map((strength, idx) => (
+            <li key={idx} style={{ marginBottom: '6px', fontSize: '14px', color: '#374151' }}>
+              {strength}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Critical Gaps */}
+      <div style={{ marginBottom: '20px' }}>
+        <h3 style={{ fontSize: '16px', marginBottom: '8px', color: '#dc2626' }}>
+          ✗ Critical Gaps
+        </h3>
+        <ul style={{ paddingLeft: '20px', margin: 0 }}>
+          {analysis.criticalGaps.map((gap, idx) => (
+            <li key={idx} style={{ marginBottom: '6px', fontSize: '14px', color: '#374151' }}>
+              {gap}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Reality Check */}
+      <div style={{ marginBottom: '20px' }}>
+        <h3 style={{ fontSize: '16px', marginBottom: '8px', color: '#374151' }}>
+          Reality Check
+        </h3>
+        <p style={{ fontSize: '14px', color: '#6b7280', lineHeight: '1.6' }}>
+          {analysis.realityCheck}
+        </p>
+      </div>
+
+      {/* Export Options */}
+      <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: '16px' }}>
+        <h3 style={{ fontSize: '14px', marginBottom: '12px', color: '#6b7280' }}>
+          Export Results
+        </h3>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            className="button button-secondary"
+            onClick={handleCopy}
+            style={{ fontSize: '12px', padding: '8px 12px' }}
+          >
+            {copySuccess ? '✓ Copied!' : 'Copy to Clipboard'}
+          </button>
+          <button
+            className="button button-secondary"
+            onClick={() => exportAnalysis(analysis, 'text')}
+            style={{ fontSize: '12px', padding: '8px 12px' }}
+          >
+            Download TXT
+          </button>
+          <button
+            className="button button-secondary"
+            onClick={() => exportAnalysis(analysis, 'markdown')}
+            style={{ fontSize: '12px', padding: '8px 12px' }}
+          >
+            Download MD
+          </button>
+        </div>
+      </div>
+
+      {/* Job Info */}
+      <div style={{ marginTop: '16px', fontSize: '12px', color: '#9ca3af' }}>
+        <p>Analyzed: {new Date(analysis.analyzedAt).toLocaleString()}</p>
+        {analysis.jobTitle && <p>Job: {analysis.jobTitle}</p>}
+        <p style={{ wordBreak: 'break-all' }}>URL: {analysis.jobUrl}</p>
+      </div>
+    </div>
+  );
+};
+
+export default AnalysisResults;
