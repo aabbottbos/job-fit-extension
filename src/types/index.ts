@@ -37,13 +37,20 @@ export const LLM_MODELS: Record<LLMProvider, LLMModel[]> = {
 
 // Resume Types
 export interface Resume {
+  id: string;
+  name: string;
   content: string;
   fileName: string;
   uploadDate: number;
+  source: 'local' | 'google-drive';
+  googleDriveFileId?: string;
 }
 
 // Job Analysis Types
 export interface JobAnalysis {
+  id: string;
+  resumeId: string;
+  resumeName: string;
   fitScore: number;
   strengths: string[];
   criticalGaps: string[];
@@ -65,8 +72,11 @@ export interface DetectedJob {
 // Storage Keys
 export const STORAGE_KEYS = {
   LLM_CONFIG: 'llmConfig',
-  RESUME: 'resume',
-  LAST_ANALYSIS: 'lastAnalysis'
+  RESUME: 'resume', // deprecated - kept for migration
+  RESUMES: 'resumes',
+  ACTIVE_RESUME_ID: 'activeResumeId',
+  LAST_ANALYSIS: 'lastAnalysis', // deprecated - kept for migration
+  ANALYSIS_HISTORY: 'analysisHistory'
 } as const;
 
 // Messages for background script communication

@@ -1,6 +1,7 @@
 import React from 'react';
 import { JobAnalysis } from '../../types';
 import { exportAnalysis } from '../../utils/export';
+import { googleDriveService } from '../../services/googleDrive';
 
 interface AnalysisResultsProps {
   analysis: JobAnalysis;
@@ -8,6 +9,9 @@ interface AnalysisResultsProps {
 
 const AnalysisResults: React.FC<AnalysisResultsProps> = ({ analysis }) => {
   const [copySuccess, setCopySuccess] = React.useState(false);
+  const [isExportingToDrive, setIsExportingToDrive] = React.useState(false);
+  const [driveExportSuccess, setDriveExportSuccess] = React.useState(false);
+  const [driveExportError, setDriveExportError] = React.useState<string | null>(null);
 
   const getScoreColor = (score: number): string => {
     if (score >= 70) return 'score-high';
@@ -28,6 +32,34 @@ const AnalysisResults: React.FC<AnalysisResultsProps> = ({ analysis }) => {
       setTimeout(() => setCopySuccess(false), 2000);
     } catch (err) {
       console.error('Failed to copy:', err);
+    }
+  };
+
+  const handleExportToGoogleDrive = async () => {
+    setIsExportingToDrive(true);
+    setDriveExportError(null);
+    setDriveExportSuccess(false);
+
+    try {
+      const isAuthenticated = await googleDriveService.isAuthenticated();
+
+      if (!isAuthenticated) {
+        const success = await googleDriveService.authenticate();
+        if (!success) {
+          throw new Error('Failed to authenticate with Google Drive');
+        }
+      }
+
+      const jobTitle = analysis.jobTitle || 'Untitled-Job';
+      await googleDriveService.exportAnalysis(analysis, jobTitle);
+
+      setDriveExportSuccess(true);
+      setTimeout(() => setDriveExportSuccess(false), 3000);
+    } catch (err) {
+      console.error('Failed to export to Google Drive:', err);
+      setDriveExportError(err instanceof Error ? err.message : 'Failed to export to Google Drive');
+    } finally {
+      setIsExportingToDrive(false);
     }
   };
 
@@ -120,7 +152,37 @@ const AnalysisResults: React.FC<AnalysisResultsProps> = ({ analysis }) => {
           >
             Download MD
           </button>
+          <button
+            className="button button-primary"
+            onClick={handleExportToGoogleDrive}
+            disabled={isExportingToDrive}
+            style={{ fontSize: '12px', padding: '8px 12px' }}
+          >
+            {isExportingToDrive ? (
+              <>
+                <span className="spinner" style={{ marginRight: '6px' }}></span>
+                Exporting...
+              </>
+            ) : driveExportSuccess ? (
+              '✓ Exported to Drive!'
+            ) : (
+              'Export to Google Drive'
+            )}
+          </button>
         </div>
+        {driveExportError && (
+          <div style={{
+            marginTop: '8px',
+            padding: '8px 12px',
+            backgroundColor: '#fee2e2',
+            border: '1px solid #fca5a5',
+            borderRadius: '6px',
+            fontSize: '12px',
+            color: '#991b1b'
+          }}>
+            {driveExportError}
+          </div>
+        )}
       </div>
 
       {/* Job Info */}

@@ -95,13 +95,13 @@ async function handleAnalyzeJob(tabId: number) {
     chrome.runtime.sendMessage({ type: 'ANALYSIS_STARTED' });
 
     // Check if we have resume and config
-    const [resume, llmConfig] = await Promise.all([
-      storage.getResume(),
+    const [activeResume, llmConfig] = await Promise.all([
+      storage.getActiveResume(),
       storage.getLLMConfig()
     ]);
 
-    if (!resume) {
-      throw new Error('No resume uploaded. Please upload your resume first.');
+    if (!activeResume) {
+      throw new Error('No resume selected. Please select a resume first.');
     }
 
     if (!llmConfig) {
@@ -131,7 +131,7 @@ async function handleAnalyzeJob(tabId: number) {
     // Create LLM client and generate analysis
     const client = createLLMClient(llmConfig.provider, llmConfig.apiKey, llmConfig.model);
 
-    const prompt = buildAnalysisPrompt(resume.content, job.description);
+    const prompt = buildAnalysisPrompt(activeResume.content, job.description);
     const llmResponse = await client.generateCompletion(JOBFIT_SYSTEM_PROMPT, prompt);
 
     // Parse the response
@@ -139,6 +139,9 @@ async function handleAnalyzeJob(tabId: number) {
 
     // Create analysis object
     const analysis: JobAnalysis = {
+      id: crypto.randomUUID(),
+      resumeId: activeResume.id,
+      resumeName: activeResume.name,
       fitScore: parsed.fitScore,
       strengths: parsed.strengths,
       criticalGaps: parsed.criticalGaps,
@@ -150,8 +153,8 @@ async function handleAnalyzeJob(tabId: number) {
       analyzedAt: Date.now()
     };
 
-    // Store the analysis
-    await storage.setLastAnalysis(analysis);
+    // Store the analysis in history
+    await storage.addAnalysis(analysis);
 
     // Notify side panel of completion
     chrome.runtime.sendMessage({
