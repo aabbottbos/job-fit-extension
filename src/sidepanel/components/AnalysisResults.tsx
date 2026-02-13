@@ -9,6 +9,7 @@ interface AnalysisResultsProps {
 
 const AnalysisResults: React.FC<AnalysisResultsProps> = ({ analysis }) => {
   const [copySuccess, setCopySuccess] = React.useState(false);
+  const [copyPromptSuccess, setCopyPromptSuccess] = React.useState(false);
   const [isExportingToDrive, setIsExportingToDrive] = React.useState(false);
   const [driveExportSuccess, setDriveExportSuccess] = React.useState(false);
   const [driveExportError, setDriveExportError] = React.useState<string | null>(null);
@@ -32,6 +33,20 @@ const AnalysisResults: React.FC<AnalysisResultsProps> = ({ analysis }) => {
       setTimeout(() => setCopySuccess(false), 2000);
     } catch (err) {
       console.error('Failed to copy:', err);
+    }
+  };
+
+  const handleCopyPrompt = async () => {
+    if (!analysis.prompt) {
+      console.error('No prompt available to copy');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(analysis.prompt);
+      setCopyPromptSuccess(true);
+      setTimeout(() => setCopyPromptSuccess(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy prompt:', err);
     }
   };
 
@@ -131,6 +146,15 @@ const AnalysisResults: React.FC<AnalysisResultsProps> = ({ analysis }) => {
           Export Results
         </h3>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {analysis.prompt && (
+            <button
+              className="button button-secondary"
+              onClick={handleCopyPrompt}
+              style={{ fontSize: '12px', padding: '8px 12px' }}
+            >
+              {copyPromptSuccess ? '✓ Copied!' : 'Copy Prompt'}
+            </button>
+          )}
           <button
             className="button button-secondary"
             onClick={handleCopy}

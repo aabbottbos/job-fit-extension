@@ -137,6 +137,9 @@ async function handleAnalyzeJob(tabId: number) {
     // Parse the response
     const parsed = parseAnalysisResponse(llmResponse.content);
 
+    // Create full prompt for storage (system + user prompt)
+    const fullPrompt = `SYSTEM PROMPT:\n${JOBFIT_SYSTEM_PROMPT}\n\nUSER PROMPT:\n${prompt}`;
+
     // Create analysis object
     const analysis: JobAnalysis = {
       id: crypto.randomUUID(),
@@ -148,6 +151,7 @@ async function handleAnalyzeJob(tabId: number) {
       realityCheck: parsed.realityCheck,
       recommendation: parsed.recommendation,
       fullAnalysis: llmResponse.content,
+      prompt: fullPrompt,
       jobUrl,
       jobTitle: job.title,
       analyzedAt: Date.now()

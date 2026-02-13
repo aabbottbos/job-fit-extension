@@ -61,6 +61,7 @@ export interface JobAnalysis {
   realityCheck: string;
   recommendation: 'apply' | 'upskill' | 'look-elsewhere';
   fullAnalysis: string;
+  prompt?: string;
   jobUrl: string;
   jobTitle?: string;
   analyzedAt: number;
