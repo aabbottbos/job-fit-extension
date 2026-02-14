@@ -1,6 +1,7 @@
 import { storage } from '../services/storage';
 import { createLLMClient } from '../services/llm';
 import { JOBFIT_SYSTEM_PROMPT, buildAnalysisPrompt, parseAnalysisResponse } from '../utils/prompts';
+import { checkLicenseStatus } from '../services/licensing';
 import { JobAnalysis } from '../types';
 
 // Open side panel when extension icon is clicked
@@ -93,6 +94,12 @@ async function handleAnalyzeJob(tabId: number) {
   try {
     // Notify side panel that analysis has started
     chrome.runtime.sendMessage({ type: 'ANALYSIS_STARTED' });
+
+    // Check license status
+    const licenseStatus = await checkLicenseStatus();
+    if (!licenseStatus.canAnalyze) {
+      throw new Error(licenseStatus.reason || 'You have reached your free analysis limit. Please upgrade to continue.');
+    }
 
     // Check if we have resume and config
     const [activeResume, llmConfig] = await Promise.all([

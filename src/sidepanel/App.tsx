@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Resume, LLMConfig, JobAnalysis } from '../types';
 import { storage } from '../services/storage';
+import { checkLicenseStatus, incrementAnalysisCount, LicenseStatus } from '../services/licensing';
 import ResumeUpload from './components/ResumeUpload';
 import AnalysisResults from './components/AnalysisResults';
 import ResumeManager from './components/ResumeManager';
 import AnalysisHistory from './components/AnalysisHistory';
+import UpgradePrompt from './components/UpgradePrompt';
+import LicenseBanner from './components/LicenseBanner';
 
 const App: React.FC = () => {
   const [resumes, setResumes] = useState<Resume[]>([]);
@@ -17,6 +20,7 @@ const App: React.FC = () => {
   const [showResumeUpload, setShowResumeUpload] = useState(false);
   const [showResumeManager, setShowResumeManager] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
 
   useEffect(() => {
     loadData();
@@ -29,13 +33,18 @@ const App: React.FC = () => {
     };
   }, []);
 
-  const handleMessage = (message: any) => {
+  const handleMessage = async (message: any) => {
     if (message.type === 'ANALYSIS_STARTED') {
       setIsAnalyzing(true);
       setError(null);
     } else if (message.type === 'ANALYSIS_COMPLETE') {
       setIsAnalyzing(false);
       setAnalysis(message.analysis);
+      // Increment analysis count after successful analysis
+      await incrementAnalysisCount();
+      // Reload license status to update remaining count
+      const status = await checkLicenseStatus();
+      setLicenseStatus(status);
     } else if (message.type === 'ANALYSIS_ERROR') {
       setIsAnalyzing(false);
       setError(message.error);
@@ -44,12 +53,13 @@ const App: React.FC = () => {
 
   const loadData = async () => {
     try {
-      const [resumesData, activeId, configData, lastAnalysis, history] = await Promise.all([
+      const [resumesData, activeId, configData, lastAnalysis, history, status] = await Promise.all([
         storage.getResumes(),
         storage.getActiveResumeId(),
         storage.getLLMConfig(),
         storage.getLastAnalysis(),
-        storage.getAnalysisHistory()
+        storage.getAnalysisHistory(),
+        checkLicenseStatus()
       ]);
 
       setResumes(resumesData);
@@ -57,6 +67,7 @@ const App: React.FC = () => {
       setLLMConfig(configData);
       setAnalysis(lastAnalysis);
       setAnalysisHistory(history);
+      setLicenseStatus(status);
 
       // Migrate old data if needed
       if (resumesData.length === 0) {
@@ -119,6 +130,12 @@ const App: React.FC = () => {
   const handleCheckFit = async () => {
     const activeResume = resumes.find(r => r.id === activeResumeId);
     if (!activeResume || !llmConfig) return;
+
+    // Check license status before proceeding
+    if (licenseStatus && !licenseStatus.canAnalyze) {
+      setError(licenseStatus.reason || 'You have reached your free analysis limit. Please upgrade to continue.');
+      return;
+    }
 
     setIsAnalyzing(true);
     setError(null);
@@ -193,6 +210,11 @@ const App: React.FC = () => {
             </button>
           </p>
         </div>
+      )}
+
+      {/* License Status Banner */}
+      {licenseStatus && !licenseStatus.isLicensed && (
+        <LicenseBanner remainingFreeAnalyses={licenseStatus.remainingFreeAnalyses} />
       )}
 
       {/* Navigation Tabs */}
@@ -319,28 +341,37 @@ const App: React.FC = () => {
             </div>
           )}
 
-          {/* Check Fit Button */}
+          {/* Check Fit Button or Upgrade Prompt */}
           {activeResume && llmConfig && (
-            <div className="card">
-              <button
-                className="button button-primary"
-                onClick={handleCheckFit}
-                disabled={isAnalyzing}
-                style={{ width: '100%', fontSize: '16px', padding: '14px' }}
-              >
-                {isAnalyzing ? (
-                  <>
-                    <span className="spinner" style={{ marginRight: '8px' }}></span>
-                    Checking Your Fit...
-                  </>
-                ) : (
-                  'Check My Fit'
-                )}
-              </button>
-              <p style={{ fontSize: '12px', color: '#6b7280', marginTop: '8px', textAlign: 'center' }}>
-                Navigate to a job posting and click this button, or use <strong>Ctrl+Shift+F</strong>
-              </p>
-            </div>
+            <>
+              {licenseStatus && !licenseStatus.canAnalyze ? (
+                <UpgradePrompt
+                  analysisCount={licenseStatus.analysisCount}
+                  remainingFreeAnalyses={licenseStatus.remainingFreeAnalyses}
+                />
+              ) : (
+                <div className="card">
+                  <button
+                    className="button button-primary"
+                    onClick={handleCheckFit}
+                    disabled={isAnalyzing}
+                    style={{ width: '100%', fontSize: '16px', padding: '14px' }}
+                  >
+                    {isAnalyzing ? (
+                      <>
+                        <span className="spinner" style={{ marginRight: '8px' }}></span>
+                        Checking Your Fit...
+                      </>
+                    ) : (
+                      'Check My Fit'
+                    )}
+                  </button>
+                  <p style={{ fontSize: '12px', color: '#6b7280', marginTop: '8px', textAlign: 'center' }}>
+                    Navigate to a job posting and click this button, or use <strong>Ctrl+Shift+F</strong>
+                  </p>
+                </div>
+              )}
+            </>
           )}
 
           {!activeResume && resumes.length > 0 && (

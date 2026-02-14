@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { LLMProvider, LLMConfig, LLM_MODELS } from '../types';
 import { storage } from '../services/storage';
 import { createLLMClient } from '../services/llm';
+import { checkLicenseStatus, setLicensed, initiatePurchase, LicenseStatus, FREE_ANALYSIS_LIMIT } from '../services/licensing';
 
 const Settings: React.FC = () => {
   const [provider, setProvider] = useState<LLMProvider>('openai');
@@ -10,10 +11,21 @@ const Settings: React.FC = () => {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
 
   useEffect(() => {
     loadSettings();
+    loadLicenseStatus();
   }, []);
+
+  const loadLicenseStatus = async () => {
+    try {
+      const status = await checkLicenseStatus();
+      setLicenseStatus(status);
+    } catch (error) {
+      console.error('Error loading license status:', error);
+    }
+  };
 
   useEffect(() => {
     // Set default model when provider changes
@@ -96,12 +108,94 @@ const Settings: React.FC = () => {
     }
   };
 
+  const handleUpgrade = async () => {
+    try {
+      await initiatePurchase();
+    } catch (error) {
+      console.error('Error initiating purchase:', error);
+      setMessage({ type: 'error', text: 'Failed to open purchase page' });
+    }
+  };
+
+  const handleManualUnlock = async () => {
+    // This is for testing purposes only
+    const confirmUnlock = confirm('Are you sure you want to manually unlock the extension? This is for testing purposes only.');
+    if (!confirmUnlock) return;
+
+    try {
+      await setLicensed(true);
+      await loadLicenseStatus();
+      setMessage({ type: 'success', text: 'Extension unlocked successfully!' });
+    } catch (error) {
+      console.error('Error unlocking:', error);
+      setMessage({ type: 'error', text: 'Failed to unlock extension' });
+    }
+  };
+
   const availableModels = LLM_MODELS[provider];
 
   return (
     <div className="settings-container">
       <h1>JobFit Settings</h1>
       <p className="subtitle">Configure your AI provider to analyze job descriptions</p>
+
+      {/* License Status Section */}
+      {licenseStatus && (
+        <div style={{
+          backgroundColor: licenseStatus.isLicensed ? '#f0fdf4' : '#fef3c7',
+          border: `2px solid ${licenseStatus.isLicensed ? '#86efac' : '#fbbf24'}`,
+          borderRadius: '8px',
+          padding: '16px',
+          marginBottom: '24px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 600, margin: 0 }}>
+              {licenseStatus.isLicensed ? '✓ Pro Version' : '⚠️ Free Trial'}
+            </h2>
+            {!licenseStatus.isLicensed && (
+              <button
+                className="button button-primary"
+                onClick={handleUpgrade}
+                style={{ padding: '8px 16px', fontSize: '14px' }}
+              >
+                Upgrade Now
+              </button>
+            )}
+          </div>
+          {licenseStatus.isLicensed ? (
+            <p style={{ margin: 0, fontSize: '14px', color: '#166534' }}>
+              You have unlimited job analyses. Thank you for your support!
+            </p>
+          ) : (
+            <>
+              <p style={{ margin: 0, fontSize: '14px', color: '#92400e', marginBottom: '8px' }}>
+                <strong>
+                  {licenseStatus.remainingFreeAnalyses} of {FREE_ANALYSIS_LIMIT} free analyses remaining
+                </strong>
+              </p>
+              <p style={{ margin: 0, fontSize: '13px', color: '#6b7280' }}>
+                Upgrade to JobFit Pro for unlimited analyses - $39 one-time payment
+              </p>
+              {/* Manual unlock for testing - always show in dev builds */}
+              <button
+                onClick={handleManualUnlock}
+                style={{
+                  marginTop: '8px',
+                  fontSize: '12px',
+                  padding: '4px 8px',
+                  backgroundColor: '#9ca3af',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer'
+                }}
+              >
+                [Dev] Manual Unlock
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="form-group">
         <label className="label" htmlFor="provider">
